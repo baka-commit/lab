@@ -2,31 +2,53 @@
 # Experiment 10 - Image Classification Model using VGG-16 for Dog vs Cat
 # =======================================================================
 
-import requests
-import zipfile
-import io
+import requests, zipfile, os, tensorflow as tf
+from PIL import Image
 
-# Kaggle download URL
-url = "https://storage.googleapis.com/kaggle-data-sets/8537391/13450138/bundle/archive.zip?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=gcp-kaggle-com%40kaggle-161607.iam.gserviceaccount.com%2F20261103%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261103T110051Z&X-Goog-Expires=259200&X-Goog-SignedHeaders=host&X-Goog-Signature=1c0cf9fd3660d0fc723eb05092a4965cf56c5aaae8f09a7110ce1be1195207e061e5908d494b3626c206b943c93d628b9c791f29a98d6b1a622abba2cfc4006864ad7c7b3b88c7e45782fc0c8837caa99ebd0a4172e4a11bc11271ba1f2dc10bca8a884611a89a8d853c369cea41fca2a38b5f2b35cdd89dbb362f510063a760a19e79d80740f6631e5bb4664bceb6f77595ebf33727838285fd1e54b865adf810be4817c0982a9c91a03287ce80f3b344c7cd68d1c6a4c4a07245ca77edbae49034494bf946b8e836e699fb0121e95b30da32a7d4d0a6cdfc140bbeb51106c6c9ca33c51fd3e4a20595b9169744fad994ffa993c69a58850ee40178127a99e3"
+# Download and extract
+url = "https://download.microsoft.com/download/3/e/1/3e1c3f21-ecdb-4869-8368-6deba77b919f/kagglecatsanddogs_5340.zip"
+requests.get(url).content
+with open("/content/cats.zip", "wb") as f:
+    f.write(requests.get(url).content)
 
-# Download ZIP file
-response = requests.get(url)
-response.raise_for_status()
+with zipfile.ZipFile("/content/cats.zip") as z:
+    z.extractall("/content/dataset")
 
-# Extract ZIP file
-with zipfile.ZipFile(io.BytesIO(response.content)) as zip_ref:
-    zip_ref.extractall("/content/dogs-vs-cats")
+os.rename("/content/dataset/PetImages", "/content/dogs-vs-cats")
+os.remove("/content/cats.zip")
 
-print("Download and extraction completed!")
+# Remove corrupted images
+removed = 0
 
+for folder in ["Cat", "Dog"]:
+    path = "/content/dogs-vs-cats/" + folder
+
+    for file in os.listdir(path):
+        img = os.path.join(path, file)
+
+        try:
+            with Image.open(img) as im:
+                im.verify()
+
+            data = tf.io.read_file(img)
+            tf.io.decode_image(data, channels=3).numpy()
+
+        except Exception:
+            os.remove(img)
+            removed += 1
+
+print("Dataset ready!")
+print("Corrupted images removed:", removed)
+print("Remaining images:", sum(len(os.listdir("/content/dogs-vs-cats/" + f)) for f in ["Cat", "Dog"]))
+
+# delete the above code after downloading dataset
+
+# Experiment  - 10 code starts here
 import zipfile
 import tensorflow as tf
 from tensorflow import keras
 from keras import Sequential
 from keras.layers import Dense,Conv2D,MaxPooling2D,Flatten,BatchNormalization,Dropout
-
-#with zipfile.ZipFile('/content/archive.zip', 'r') as zip_ref:
-#     zip_ref.extractall('/content/dogs-vs-cats')
 
 train_ds = keras.utils.image_dataset_from_directory(
     directory='/content/dogs-vs-cats/train',

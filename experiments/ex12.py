@@ -1,124 +1,120 @@
-#Experiment 12 - Create a LSTM model
-
+# Importing the required libraries
+import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
 import zipfile
+
+from sklearn.preprocessing import MinMaxScaler
 from tensorflow.keras.models import Sequential
 from tensorflow.keras.layers import Dense, LSTM, Dropout
 
-# Open the ZIP archive and read the target CSV directly
-zip_file_path = "/content/DL_Exp_12_source_Files.zip"
-target_csv_name = "Google_Stock_Price_Train.csv"
-
-with zipfile.ZipFile(zip_file_path) as z:
-    with z.open(target_csv_name) as f:
+# Loading the training dataset
+with zipfile.ZipFile('/content/DL_Exp_12_source_Files.zip', 'r') as z:
+    with z.open('Google_Stock_Price_Train.csv') as f:
         df = pd.read_csv(f)
 
-display(df.head())
+# Creating Close column if it is not available
+if 'Close' not in df.columns:
+    df['Close'] = df['Open']
 
-# The simulated dataset has columns: Date, Open, High, Low, Volume.
-# It does not contain a 'Close' column, and the values are already numeric (no commas).
-# We can create a mock 'Close' column or use 'Open' for the target.
-df['Close'] = df['Open']
-df.head()
+# Extracting Close stock prices
+train_set = df[['Close']].values
 
-#Take only close column
-train_set = df.iloc[:, 4:5].values
-train_set
+# Feature scaling
+sc = MinMaxScaler(feature_range=(0, 1))
+train_set = sc.fit_transform(train_set)
 
-#Feature scaling
-from sklearn.preprocessing import MinMaxScaler
-sc=MinMaxScaler()
-train_set=sc.fit_transform(train_set)
-train_set
+# Creating training data using previous 60 days
+x_train = []
+y_train = []
 
-len(train_set)
+for i in range(60, len(train_set)):
+    x_train.append(train_set[i-60:i, 0])
+    y_train.append(train_set[i, 0])
 
-#Price existing tomorrow will be the predictive price for today
-x_train = train_set[0:1257]
-y_train = train_set[1:1258]
-x_train.shape
-(1257, 1)
-#Reshape x_train into 3D as (1257 rows, 1 col, 1 timestamp)
-import numpy as np
-x_train = np.reshape(x_train,(1257,1,1))
-x_train
+x_train = np.array(x_train)
+y_train = np.array(y_train)
 
-#Build the RNN model
-model = Sequential(
- [
- LSTM(units=50, return_sequences = True, input_shape = (None,
-1)),
- LSTM(units=50, return_sequences = True),
- Dropout(0.25),
- Dense(1, activation = 'sigmoid')
- ]
-)
-#Compile the model
-model.compile(optimizer = 'adam', loss = 'mean_squared_error')
-#Train the model
-model.fit(x_train, y_train, batch_size = 10, epochs=30)
+# Reshaping input data
+x_train = np.reshape(x_train, (x_train.shape[0], x_train.shape[1], 1))
 
-#Making predictions
-import zipfile
-import pandas as pd
+# Building the LSTM model
+model = Sequential()
 
-zip_file_path = "/content/DL_Exp_12_source_Files.zip"
-target_csv_name = "Google_Stock_Price_Test.csv"
+model.add(LSTM(units=50, return_sequences=True,
+               input_shape=(x_train.shape[1], 1)))
 
-with zipfile.ZipFile(zip_file_path) as z:
-    with z.open(target_csv_name) as f:
-        test_set = pd.read_csv(f)
+model.add(LSTM(units=50, return_sequences=False))
 
-test_set.head()
+model.add(Dropout(0.25))
 
-test_set = test_set.iloc[:,4:5].values
-test_set
+model.add(Dense(units=1))
 
-#Normalization
-inputs = sc.transform(test_set)
-inputs
+# Compiling the model
+model.compile(optimizer='adam', loss='mean_squared_error')
 
-#Given data in the form of 2D, we have to convert it into 3D
-inputs = np.reshape(inputs, (20,1,1))
-inputs
+# Training the model
+model.fit(x_train, y_train, batch_size=10, epochs=30)
 
-inputs.shape
+# Loading the testing dataset
+with zipfile.ZipFile('/content/DL_Exp_12_source_Files.zip', 'r') as z:
+    with z.open('Google_Stock_Price_Test.csv') as f:
+        test_df = pd.read_csv(f)
 
-#Model prediction
-predicted_values = model.predict(inputs)
-predicted_values
+# Creating Close column if it is not available
+if 'Close' not in test_df.columns:
+    test_df['Close'] = test_df['Open']
 
-#The output is in 3D array that contains scaled data. Lets convert it into 2D as:
-predicted_values = np.reshape(predicted_values, (20,1))
-predicted_values
+# Extracting actual stock prices
+actual_stock_price = test_df[['Close']].values
 
-#Use inverse_transform() method for converting scaled data into normal data.
-test_pred = sc.inverse_transform(predicted_values)
-test_pred
+# Combining training and testing data
+total_data = pd.concat([df[['Close']], test_df[['Close']]], axis=0)
 
-#Visualize the original test data and predicted data
-import matplotlib.pyplot as plt
-plt.plot(test_set, color='red', label='Original test data')
-plt.plot(test_pred, color='green', label='Predicted data')
-plt.xlabel("Time")
-plt.ylabel("Google Stok Price")
+# Getting the previous 60 days for each test prediction
+inputs = total_data.iloc[len(df)-60:]['Close'].values.reshape(-1, 1)
+
+# Scaling test inputs
+inputs = sc.transform(inputs)
+
+x_test = []
+
+for i in range(60, len(inputs)):
+    x_test.append(inputs[i-60:i, 0])
+
+x_test = np.array(x_test)
+
+# Reshaping test data
+x_test = np.reshape(x_test, (x_test.shape[0], x_test.shape[1], 1))
+
+# Predicting stock prices
+predicted_stock_price = model.predict(x_test)
+
+# Reversing feature scaling
+predicted_stock_price = sc.inverse_transform(predicted_stock_price)
+
+# Visualizing the results
+plt.figure(figsize=(10, 6))
+
+plt.plot(actual_stock_price, color='red',
+         label='Actual Google Stock Price')
+
+plt.plot(predicted_stock_price, color='blue',
+         label='Predicted Google Stock Price')
+
+plt.title('Google Stock Price Prediction')
+plt.xlabel('Time')
+plt.ylabel('Stock Price')
 plt.legend()
 plt.show()
 
-#predict the next day stock price
-today_price = float(input("Enter today's stock price "))
+# Predicting the next day's stock price
+last_60_days = train_set[-60:]
 
-#Convert into 2D array
-arr = np.array(today_price).reshape(-1,1)
-arr1 = sc.transform(arr)
-#Predict this data in 3D format
-arr1 = arr1.reshape(-1,1,1)
-result = model.predict(arr1)
-print(result)
+last_60_days = np.reshape(last_60_days, (1, 60, 1))
 
-#Convert again in 2D
-result = np.reshape(result, (1,1))
-print(result)
+next_day_prediction = model.predict(last_60_days)
 
-tomorrow_price = sc.inverse_transform(result)
-print("The tomorrow's price is %.2f" % tomorrow_price[0, 0])
+next_day_prediction = sc.inverse_transform(next_day_prediction)
+
+print("Predicted Next Day Stock Price:", next_day_prediction[0][0])

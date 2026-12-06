@@ -8,7 +8,7 @@
 !wget -q --show-progress https://data.pjreddie.com/files/yolov3.weights -O yolov3.weights
 !wget -q https://raw.githubusercontent.com/pjreddie/darknet/master/cfg/yolov3.cfg -O yolov3.cfg
 !wget -q https://raw.githubusercontent.com/pjreddie/darknet/master/data/coco.names -O coco.names
-# delete the !wget cell
+# delete the !wget cell after execution
 
 import cv2
 import numpy as np

@@ -6,11 +6,9 @@
 !pip install opencv-python==4.10.0.84
 
 !wget -q --show-progress https://data.pjreddie.com/files/yolov3.weights -O yolov3.weights
-
-import os
-
-print("Download complete!")
-print("File size:", round(os.path.getsize("yolov3.weights") / (1024**2), 2), "MB")
+!wget -q https://raw.githubusercontent.com/pjreddie/darknet/master/cfg/yolov3.cfg -O yolov3.cfg
+!wget -q https://raw.githubusercontent.com/pjreddie/darknet/master/data/coco.names -O coco.names
+# delete the !wget cell
 
 import cv2
 import numpy as np

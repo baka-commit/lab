@@ -6,6 +6,9 @@
 
 !pip install opencv-contrib-python==5.1.0.95
 
+!curl https://raw.githubusercontent.com/baka-commit/lab/refs/heads/main/experiments/haarcascade_frontalface_default.xml -o haarcascade_frontalface_default.xml
+#delete the curl command after the harcascade has been downloaded
+
 import cv2
 from google.colab.patches import cv2_imshow
 
